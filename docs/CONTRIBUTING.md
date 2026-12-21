@@ -1,4 +1,4 @@
-# Contributing to js-ai-driven-development-pipeline-template
+# Contributing to lino-schema
 
 ## Development Workflow
 
@@ -56,7 +56,7 @@ Tests should:
 # Run tests
 bun test
 npm test
-deno test --allow-read
+deno test --allow-read --allow-env=LINO_CODEC_DEBUG
 ```
 
 ## Version Management with Changesets

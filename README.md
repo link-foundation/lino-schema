@@ -1,227 +1,74 @@
-# js-ai-driven-development-pipeline-template
+# lino-schema
 
-A comprehensive template for AI-driven JavaScript/TypeScript development with full CI/CD pipeline support.
+Write JSON Schema 2020-12 in Links Notation, infer schemas from JSON data and check model output. Install with `npm install lino-schema` on Node.js 22 or later. To try the source checkout, run `npm ci` and `node examples/schema.js`.
 
-## Features
+## Require a string verdict
 
-- **Multi-runtime support**: Works with Bun, Node.js, and Deno
-- **Universal testing**: Uses [test-anywhere](https://github.com/link-foundation/test-anywhere) for cross-runtime tests
-- **Automated releases**: Changesets-based versioning with GitHub Actions
-- **Code quality**: ESLint + Prettier with pre-commit hooks via Husky
-- **Package manager agnostic**: Works with bun, npm, yarn, pnpm, and deno
-- **Broken link checks**: Automated link validation with [lychee](https://github.com/lycheeverse/lychee-action) and Web Archive fallback suggestions
+The [verdict fixture](examples/verdict.lino) accepts `{"verdict":"pass"}`. Missing, non-string and extra fields fail.
 
-## Quick Start
-
-### Using This Template
-
-1. Click "Use this template" on GitHub to create a new repository
-2. Clone your new repository
-3. Update `package.json` with your package name and description
-4. Update the `PACKAGE_NAME` constant in these scripts:
-   - `scripts/validate-changeset.mjs`
-   - `scripts/merge-changesets.mjs`
-   - `scripts/publish-to-npm.mjs`
-   - `scripts/format-release-notes.mjs`
-   - `scripts/create-manual-changeset.mjs`
-5. Install dependencies: `bun install`
-6. Start developing!
-
-### Development
-
-```bash
-# Install dependencies
-bun install
-
-# Run tests
-bun test
-
-# Or with other runtimes:
-npm test
-deno test --allow-read
-
-# Lint code
-bun run lint
-
-# Format code
-bun run format
-
-# Check all (lint + format + file size)
-bun run check
+```lino
+(
+  type "object"
+  properties (
+    verdict (
+      type "string"
+    )
+  )
+  required (
+    "verdict"
+  )
+  additionalProperties false
+)
 ```
 
-## Project Structure
+This is the readable `lino-objects-codec` encoding of a JSON Schema. Keep the line breaks. A parenthesized object contains one key and value per line. Arrays contain values without keys, one per line. Quote strings, including type names. Write numbers, booleans and null without quotes. Use `()` for an empty array and parentheses on separate lines for an empty object. A root boolean is also a schema. Use the serializer for escaping and ambiguous keys. The parser also reads compact typed codec documents.
 
-```
-.
-├── .changeset/           # Changeset configuration
-├── .github/workflows/    # GitHub Actions CI/CD
-├── .husky/               # Git hooks (pre-commit)
-├── examples/             # Usage examples
-├── scripts/              # Build and release scripts
-├── src/                  # Source code
-│   ├── index.js          # Main entry point
-│   └── index.d.ts        # TypeScript definitions
-├── tests/                # Test files
-├── .eslintrc.js          # ESLint configuration
-├── .prettierrc           # Prettier configuration
-├── bunfig.toml           # Bun configuration
-├── deno.json             # Deno configuration
-└── package.json          # Node.js package manifest
+```js
+import { readFileSync } from 'node:fs';
+import { parseSchema, compileSchema } from 'lino-schema';
+
+const text = readFileSync('examples/verdict.lino', 'utf8');
+const schema = parseSchema(text); // also usable as tool parameters
+const check = compileSchema(schema);
+console.log(check({ verdict: 'pass' })); // { valid: true, diagnostics: [] }
+console.log(check({ verdict: 0 }).diagnostics[0]);
+// path "/verdict", keyword "type", message "must be string"
 ```
 
-## Design Choices
+## Generate from a page or API response
 
-### Multi-Runtime Support
+Pass the JSON record from a page extractor or the result of `await response.json()`. Each argument is one complete sample. An array argument describes an array response.
 
-This template is designed to work seamlessly with all major JavaScript runtimes:
+```js
+import {
+  generateSchema,
+  fromJSONSchema,
+  toJSONSchema,
+  validate,
+} from 'lino-schema';
 
-- **Bun**: Primary runtime with highest performance, uses native test support (`bun test`)
-- **Node.js**: Alternative runtime, uses built-in test runner (`node --test`)
-- **Deno**: Secure runtime with built-in TypeScript support (`deno test`)
+const page = { header: { title: 'News' }, items: ['story', 1, null] };
+const api = { header: { title: 'Archive', year: 2026 }, items: [{ id: 2 }] };
+const schema = generateSchema(page, api);
+const notation = fromJSONSchema(schema);
+console.log(validate(notation, page).valid); // true
+console.log(toJSONSchema(notation)); // JSON Schema for a response format
+```
 
-The [test-anywhere](https://github.com/link-foundation/test-anywhere) framework provides a unified testing API that works identically across all runtimes.
+Here `title` is required and `year` is optional. Generation merges objects at the same position, requires fields present in every such object and rejects undeclared fields. It pools array items, combines different types with `anyOf` and leaves items unconstrained if all arrays are empty. Null is a value distinct from an absent key. For a field named `__proto__`, use `patternProperties` with `^__proto__$` as the generator does, since the codec loses that literal object key. Inference describes observed types, so review the schema before using it as a contract.
 
-### Package Manager Agnostic
+## API
 
-While `package.json` is the source of truth for dependencies, the template supports:
+- `parseSchema(text)` and its alias `toJSONSchema(text)` decode and check a document and return a JSON Schema object or boolean.
+- `fromJSONSchema(schema)` checks a JSON Schema and returns readable Links Notation.
+- `generateSchema(sample, ...more)` returns a draft 2020-12 schema. Supply JSON values, with finite numbers and no cycles.
+- `validate(schema, value)` checks a parsed JSON value and returns `{ valid, diagnostics }`. For repeated calls use `compileSchema(schema)` once and call the returned function on each value. Both accept notation or a JSON Schema. Values are never coerced.
+- Invalid notation and schema compilation errors throw `SchemaError` with a `diagnostics` array. Each diagnostic has a JSON Pointer `path` (empty for the root), `keyword`, `message` and, when available, `schemaPath` and `params`. Missing and extra properties point to the containing object and identify the key in `params.missingProperty` or `params.additionalProperty`.
 
-- **bun**: Primary choice, uses `bun.lockb`
-- **npm**: Uses `package-lock.json`
-- **yarn**: Uses `yarn.lock`
-- **pnpm**: Uses `pnpm-lock.yaml`
-- **deno**: Uses `deno.json` for configuration
+Validation uses synchronous Ajv 2020 with self-contained schemas. References must resolve within the document. Formats and unknown extension keywords are annotations. Compile trusted schemas and limit input sizes when processing external data. Some AI providers accept only a subset of JSON Schema.
 
-Note: `package-lock.json` is not committed by default to allow any package manager.
+The original `add`, `multiply` and `delay` exports remain available.
 
-### Code Quality
+## Development
 
-- **ESLint**: Configured with recommended rules + Prettier integration
-- **Prettier**: Consistent code formatting
-- **Husky + lint-staged**: Pre-commit hooks ensure code quality
-- **File size limit**: Scripts must stay under 1000 lines for maintainability
-
-### Release Workflow
-
-The release workflow uses [Changesets](https://github.com/changesets/changesets) for version management:
-
-1. **Creating a changeset**: Run `bun run changeset` to document changes
-2. **PR validation**: CI checks for valid changeset in each PR
-3. **Automated versioning**: Merging to `main` triggers version bump
-4. **npm publishing**: Automated via OIDC trusted publishing (no tokens needed)
-5. **GitHub releases**: Auto-created with formatted release notes
-
-#### Manual Releases
-
-Two manual release modes are available via GitHub Actions:
-
-- **Instant release**: Immediately bump version and publish
-- **Changeset PR**: Create a PR with changeset for review
-
-### CI/CD Pipeline
-
-The GitHub Actions workflow (`.github/workflows/release.yml`) provides:
-
-1. **Changeset check**: Validates PR has exactly one changeset (added by that PR)
-2. **Lint & format**: Ensures code quality standards
-3. **Test matrix**: 3 runtimes × 3 OS = 9 test combinations
-4. **Broken link checks**: Validates all links in Markdown/HTML files, checks Web Archive for broken links
-5. **Changeset merge**: Combines multiple pending changesets at release time
-6. **Release**: Automated versioning and npm publishing
-
-#### Robust Changeset Handling
-
-The CI/CD pipeline is designed to handle concurrent PRs gracefully:
-
-- **PR Validation**: Only validates changesets **added by the current PR**, not pre-existing ones from other merged PRs. This prevents false failures when multiple PRs merge before a release cycle completes.
-
-- **Release-time Merging**: If multiple changesets exist when releasing, they are automatically merged into a single changeset with:
-  - The highest version bump type (major > minor > patch)
-  - All descriptions preserved in chronological order
-
-This design decouples PR validation from the need to pull changes from the default branch, reducing conflicts and ensuring that even if CI/CD fails, all unpublished changesets will still get published when the error is resolved.
-
-### Broken Link Checker
-
-The link checker workflow (`.github/workflows/links.yml`) validates all links in Markdown and HTML files:
-
-1. **Detection**: Uses [lychee](https://github.com/lycheeverse/lychee-action) to scan all `*.md` and `*.html` files
-2. **Web Archive fallback**: For any broken links found, automatically checks the [Wayback Machine](https://web.archive.org) for archived versions
-3. **Actionable suggestions**: Reports one of three outcomes for each broken link:
-   - **Archived**: Suggests the Web Archive URL as a replacement
-   - **Not archived**: Clearly reports the link is unrecoverable
-4. **Scheduled checks**: Runs weekly to catch links that break over time (even if no files changed)
-5. **Issue creation**: On scheduled runs, creates a GitHub Issue with the full broken links report
-
-Add regex patterns to `.lycheeignore` to exclude URLs from checks (e.g., local dev URLs, example.com, known rate-limited sites).
-
-## Configuration
-
-### Updating Package Name
-
-After creating a repository from this template, update the package name in:
-
-1. `package.json`: `"name": "your-package-name"`
-2. `.changeset/config.json`: Package references
-3. Scripts that reference the package name (see Quick Start)
-
-### ESLint Rules
-
-Customize ESLint in `eslint.config.js`. Current configuration:
-
-- ES Modules support
-- Prettier integration
-- No console restrictions (common in CLI tools)
-- Strict equality enforcement
-- Async/await best practices
-- **Strict unused variables rule**: No exceptions - all unused variables, arguments, and caught errors must be removed (no `_` prefix exceptions)
-
-### Prettier Options
-
-Configured in `.prettierrc`:
-
-- Single quotes
-- Semicolons
-- 2-space indentation
-- 80-character line width
-- ES5 trailing commas
-- LF line endings
-
-## Scripts Reference
-
-| Script                 | Description                             |
-| ---------------------- | --------------------------------------- |
-| `bun test`             | Run tests with Bun                      |
-| `bun run lint`         | Check code with ESLint                  |
-| `bun run lint:fix`     | Fix ESLint issues automatically         |
-| `bun run format`       | Format code with Prettier               |
-| `bun run format:check` | Check formatting without changing files |
-| `bun run check`        | Run all checks (lint + format)          |
-| `bun run changeset`    | Create a new changeset                  |
-
-## Contributing
-
-See [CONTRIBUTING.md](docs/CONTRIBUTING.md) for detailed contribution guidelines.
-
-Quick steps:
-
-1. Fork the repository
-2. Create a feature branch: `git checkout -b feature/my-feature`
-3. Make your changes
-4. Create a changeset: `bun run changeset`
-5. Commit your changes (pre-commit hooks will run automatically)
-6. Push and create a Pull Request
-
-## Best Practices
-
-This template implements CI/CD best practices for AI-driven development. See [BEST-PRACTICES.md](docs/BEST-PRACTICES.md) for details on:
-
-- File size limits for AI readability
-- Automated formatting and linting
-- Multi-runtime and cross-platform testing
-- Changeset-based versioning
-- Concurrency control for CI/CD pipelines
-
-## License
-
-[Unlicense](LICENSE) - Public Domain
+Run `npm test` and `npm run check`. See the [contribution guide](docs/CONTRIBUTING.md) for runtime checks and changesets. Released under the [Unlicense](LICENSE).

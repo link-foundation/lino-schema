@@ -31,8 +31,7 @@ import {
   parseJsRootConfig,
 } from './js-paths.mjs';
 
-// TODO: Update this to match your package name in package.json
-const PACKAGE_NAME = 'my-package';
+const PACKAGE_NAME = 'lino-schema';
 
 // Load use-m dynamically
 const { use } = eval(
@@ -290,6 +289,9 @@ async function main() {
     }
 
     console.error(`\u274C Failed to publish after ${MAX_RETRIES} attempts`);
+    console.error(
+      '::error::For a first release, publish the versioned package with an authorized npm account. Configure npm trusted publishing for link-foundation/lino-schema and release.yml, then rerun the release.'
+    );
     process.exit(1);
   } catch (error) {
     // Restore cwd on error
