@@ -5,8 +5,14 @@ const kind = (value) => {
   if (Array.isArray(value)) {
     return 'array';
   }
-  if (typeof value === 'number' && Number.isInteger(value)) {
-    return 'integer';
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) {
+      throw new TypeError('Expected a finite JSON number');
+    }
+    return Number.isInteger(value) ? 'integer' : 'number';
+  }
+  if (!['object', 'string', 'boolean'].includes(typeof value)) {
+    throw new TypeError('Expected a JSON value');
   }
   return typeof value;
 };
@@ -30,7 +36,18 @@ const inferObject = (records) => {
       return [key, infer(values)];
     })
   );
-  return { type: 'object', properties, required, additionalProperties: false };
+  const schema = {
+    type: 'object',
+    properties,
+    required,
+    additionalProperties: false,
+  };
+  // Both Ajv and the codec treat this JavaScript accessor specially in properties.
+  if (fields.has('__proto__')) {
+    schema.patternProperties = { '^__proto__$': properties['__proto__'] };
+    delete properties['__proto__'];
+  }
+  return schema;
 };
 
 const infer = (values) => {

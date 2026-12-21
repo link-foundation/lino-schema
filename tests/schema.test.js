@@ -87,6 +87,20 @@ describe('Links Notation schemas', () => {
     }
     expect(check({ ...a, meta: {} }).diagnostics[0].path).toBe('/meta');
   });
+  it('preserves reserved field names through inference and interchange', () => {
+    const sample = { ['__proto__']: 3, 'a/b': true };
+    const check = compileSchema(fromJSONSchema(generateSchema(sample)));
+    expect(check(sample).valid).toBe(true);
+    expect(check({ ...sample, ['__proto__']: false }).valid).toBe(false);
+    expect(check({ ...sample, 'a/b': 1 }).diagnostics[0].path).toBe('/a~1b');
+  });
+
+  it('rejects samples that cannot describe JSON types', () => {
+    for (const value of [undefined, Infinity, NaN, 1n]) {
+      expect(() => generateSchema({ value })).toThrow();
+    }
+  });
+
   it('keeps empty arrays open and distinguishes null from missing', () => {
     const check = compileSchema(generateSchema({ a: [], b: null }));
     expect(check({ a: [true], b: null }).valid).toBe(true);

@@ -55,7 +55,7 @@ console.log(validate(notation, page).valid); // true
 console.log(toJSONSchema(notation)); // JSON Schema for a response format
 ```
 
-Here `title` is required and `year` is optional. Generation merges objects at the same position, requires fields present in every such object and rejects undeclared fields. It pools array items, combines different types with `anyOf` and leaves items unconstrained if all arrays are empty. Null is a value distinct from an absent key. Inference describes observed types, so review the schema before using it as a contract.
+Here `title` is required and `year` is optional. Generation merges objects at the same position, requires fields present in every such object and rejects undeclared fields. It pools array items, combines different types with `anyOf` and leaves items unconstrained if all arrays are empty. Null is a value distinct from an absent key. For a field named `__proto__`, use `patternProperties` with `^__proto__$` as the generator does, since the codec loses that literal object key. Inference describes observed types, so review the schema before using it as a contract.
 
 ## API
 
