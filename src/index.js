@@ -1,9 +1,4 @@
 /**
- * Example module entry point
- * Replace this with your actual implementation
- */
-
-/**
  * Example function that adds two numbers
  * @param {number} a - First number
  * @param {number} b - Second number
@@ -26,3 +21,13 @@ export const multiply = (a, b) => a * b;
  */
 export const delay = (ms) =>
   new Promise((resolve) => globalThis.setTimeout(resolve, ms));
+
+export {
+  parseSchema,
+  validate,
+  compileSchema,
+  fromJSONSchema,
+  toJSONSchema,
+  SchemaError,
+} from './schema.js';
+export { generateSchema } from './generate.js';
