@@ -289,6 +289,9 @@ async function main() {
     }
 
     console.error(`\u274C Failed to publish after ${MAX_RETRIES} attempts`);
+    console.error(
+      '::error::For a first release, publish the versioned package with an authorized npm account. Configure npm trusted publishing for link-foundation/lino-schema and release.yml, then rerun the release.'
+    );
     process.exit(1);
   } catch (error) {
     // Restore cwd on error
