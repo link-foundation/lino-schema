@@ -1,6 +1,6 @@
 {
   "name": "lino-schema",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Generate, parse and validate Links Notation schemas using JSON Schema 2020-12",
   "type": "module",
   "main": "src/index.js",

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0
+
+### Minor Changes
+
+- 5cfc2b9: Generate Links Notation schemas from JSON samples, exchange JSON Schema 2020-12 documents and validate output with structured diagnostics.
+
 ## 0.6.0
 
 ### Minor Changes
